@@ -1,18 +1,237 @@
 <!DOCTYPE html>
-<HTML>
-<머리>
-<메타 charset="utf-8">
-<meta 이름="viewport" 콘텐츠="width=장치 너비, initial 스케일=1">
-<title>Korean-game.gg </title>
-<스타일.>
- 본문 {margin:0; 높이:100vh;디스플레이:플렉스;플렉스-direction:열;justify-콘텐츠:센터;align-items:센터;배경:#111;색상:#ff;font-패밀리:sans-세리프;사용자 선택:none}
- 버튼 {font 크기:28 px;padding:24 px 48 px;경계:none;경계:16 px;배경:#ff4757;색상:#fff;font 무게:볼드}
- 버튼:active{transform:scale(0.95))}
-</스타일.>
-</머리>
-<몸>
- <h1 id="s">점수: 0</h1>
- <버튼 클릭="document.getElementById('s').textcontent='점수: '+(++c)">클릭!//버튼>
- <script>let c=0;/script>
-</몸>
-</HTML>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Korean-game.gg</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;
+    min-height:100vh;
+    min-height:100dvh;
+    padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    background:radial-gradient(120% 80% at 50% 30%,#1d1d24 0%,#111114 55%,#0a0a0c 100%);
+    color:#fff;
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    user-select:none;
+    -webkit-user-select:none;
+    -webkit-touch-callout:none;
+    overflow:hidden;
+    touch-action:manipulation;
+    text-align:center;
+  }
+  .brand{font-size:13px;font-weight:700;letter-spacing:.16em;color:#6f6f7c;margin-bottom:10px}
+  #score{font-size:clamp(40px,12vw,58px);font-weight:800;margin:0;line-height:1.15;font-variant-numeric:tabular-nums;transition:transform .07s ease;will-change:transform}
+  #score.bump{transform:scale(1.07)}
+  #best{margin:8px 0 0;font-size:14px;color:#8a8a97;font-variant-numeric:tabular-nums}
+  #combo{height:30px;margin:10px 0 6px;font-size:18px;font-weight:800;color:#ffd166;opacity:0;transform:scale(.8);transition:opacity .18s ease,transform .18s ease;pointer-events:none}
+  #combo.show{opacity:1;transform:scale(1)}
+  #clickBtn{
+    width:min(72vw,280px);
+    padding:26px 0;
+    font-family:inherit;
+    font-size:clamp(30px,8.5vw,38px);
+    font-weight:800;
+    color:#fff;
+    background:linear-gradient(180deg,#ff5b69 0%,#ff4757 100%);
+    border:none;
+    border-radius:24px;
+    box-shadow:0 8px 0 #b62433,0 18px 34px rgba(255,71,87,.28);
+    cursor:pointer;
+    touch-action:manipulation;
+    transition:transform .06s ease,box-shadow .06s ease,filter .06s ease;
+    will-change:transform;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  #clickBtn:active,#clickBtn.pressed{
+    transform:translateY(6px) scale(.97);
+    box-shadow:0 2px 0 #b62433,0 6px 14px rgba(255,71,87,.22);
+    filter:brightness(1.08);
+  }
+  #clickBtn:focus-visible{outline:3px solid #ffd166;outline-offset:4px}
+  .hint{margin:22px 0 0;font-size:13px;color:#6f6f7c}
+  #reset{margin:10px 0 0;background:none;border:none;color:#55555f;font-size:12px;text-decoration:underline;padding:8px 12px;cursor:pointer;font-family:inherit}
+  #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:10}
+  #toast{position:fixed;left:50%;top:16%;transform:translate(-50%,-8px) scale(.9);padding:12px 22px;border-radius:999px;background:rgba(255,71,87,.95);font-weight:800;font-size:17px;color:#fff;box-shadow:0 10px 30px rgba(255,71,87,.35);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;z-index:11;white-space:nowrap}
+  #toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+  @media (max-height:560px){
+    .brand{margin-bottom:4px}
+    #best{margin-top:2px}
+    #combo{height:24px;margin:4px 0 2px;font-size:15px}
+    #clickBtn{padding:16px 0;width:min(56vw,220px);font-size:26px;border-radius:18px}
+    .hint{margin-top:10px}
+    #reset{margin-top:4px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #score,#combo,#toast{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="brand">KOREAN-GAME.GG</div>
+<h1 id="score">점수: 0</h1>
+<p id="best">최고 기록: 0</p>
+<div id="combo" aria-hidden="true"></div>
+<button id="clickBtn" type="button" aria-label="클릭해서 점수 올리기">클릭!</button>
+<p class="hint">버튼을 빠르게 연타해 보세요 🔥</p>
+<button id="reset" type="button">기록 초기화</button>
+<div id="fx" aria-hidden="true"></div>
+<div id="toast" aria-live="polite"></div>
+<script>
+(function () {
+  'use strict';
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var comboEl = document.getElementById('combo');
+  var btn = document.getElementById('clickBtn');
+  var fx = document.getElementById('fx');
+  var toast = document.getElementById('toast');
+  var resetBtn = document.getElementById('reset');
+
+  var score = 0, best = 0, combo = 0, lastTap = 0;
+  var comboHideTimer = 0, toastTimer = 0, bumpTimer = 0;
+
+  function readInt(key) {
+    try {
+      var v = parseInt(localStorage.getItem(key), 10);
+      return (isNaN(v) || v < 0) ? 0 : v;
+    } catch (e) { return 0; }
+  }
+  function write(key, val) {
+    try { localStorage.setItem(key, String(val)); } catch (e) {}
+  }
+
+  score = readInt('kgg.score');
+  best = Math.max(readInt('kgg.best'), score);
+
+  function render() {
+    scoreEl.textContent = '점수: ' + score;
+    bestEl.textContent = '최고 기록: ' + best;
+  }
+  render();
+
+  function spawnFloat(x, y, text) {
+    var el = document.createElement('span');
+    el.textContent = text;
+    el.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;transform:translate(-50%,-50%);font-size:22px;font-weight:800;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.55);pointer-events:none;will-change:transform,opacity;';
+    fx.appendChild(el);
+    if (el.animate) {
+      var anim = el.animate([
+        { transform: 'translate(-50%,-50%) scale(.8)', opacity: 1 },
+        { transform: 'translate(-50%,-130%) scale(1.15)', opacity: 1, offset: 0.35 },
+        { transform: 'translate(-50%,-220%) scale(1)', opacity: 0 }
+      ], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      anim.onfinish = function () { el.remove(); };
+    } else {
+      el.style.transition = 'transform .55s ease,opacity .55s ease';
+      requestAnimationFrame(function () {
+        el.style.transform = 'translate(-50%,-220%) scale(1)';
+        el.style.opacity = '0';
+      });
+      setTimeout(function () { el.remove(); }, 600);
+    }
+  }
+
+  function spawnRipple(x, y) {
+    var el = document.createElement('span');
+    el.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:3px solid rgba(255,91,105,.9);pointer-events:none;will-change:transform,opacity;';
+    fx.appendChild(el);
+    if (el.animate) {
+      var anim = el.animate([
+        { transform: 'scale(.4)', opacity: 0.9 },
+        { transform: 'scale(3.2)', opacity: 0 }
+      ], { duration: 420, easing: 'ease-out' });
+      anim.onfinish = function () { el.remove(); };
+    } else {
+      el.remove();
+    }
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1300);
+  }
+
+  function addScore(x, y) {
+    var now = performance.now();
+    combo = (now - lastTap < 900) ? combo + 1 : 1;
+    lastTap = now;
+
+    score++;
+    if (score > best) best = score;
+    render();
+
+    scoreEl.classList.add('bump');
+    clearTimeout(bumpTimer);
+    bumpTimer = setTimeout(function () { scoreEl.classList.remove('bump'); }, 70);
+
+    if (typeof x !== 'number' || typeof y !== 'number') {
+      var r = btn.getBoundingClientRect();
+      x = r.left + r.width / 2;
+      y = r.top + r.height * 0.35;
+    }
+    spawnFloat(x + (Math.random() * 24 - 12), y + (Math.random() * 16 - 8), '+1');
+    spawnRipple(x, y);
+
+    if (combo >= 3) {
+      comboEl.textContent = '콤보 ×' + combo + '!';
+      comboEl.classList.add('show');
+    }
+    if (combo >= 4 && combo % 10 === 0) showToast('🔥 ' + combo + '콤보 달성!');
+    if (score % 100 === 0) showToast('🎉 ' + score + '점 달성!');
+
+    try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
+
+    write('kgg.score', score);
+    write('kgg.best', best);
+
+    clearTimeout(comboHideTimer);
+    comboHideTimer = setTimeout(function () {
+      combo = 0;
+      comboEl.classList.remove('show');
+    }, 1200);
+  }
+
+  btn.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    btn.classList.add('pressed');
+    addScore(e.clientX, e.clientY);
+  });
+  function release() { btn.classList.remove('pressed'); }
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('pointerleave', release);
+  btn.addEventListener('click', function (e) {
+    if (e.detail === 0) addScore(); // 키보드(Enter/Space) 입력
+  });
+  btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  resetBtn.addEventListener('click', function () {
+    if (score === 0 && best === 0) return;
+    if (!confirm('점수와 최고 기록을 초기화할까요?')) return;
+    score = 0;
+    best = 0;
+    combo = 0;
+    lastTap = 0;
+    comboEl.classList.remove('show');
+    write('kgg.score', 0);
+    write('kgg.best', 0);
+    render();
+    showToast('기록을 초기화했어요');
+  });
+})();
+</script>
+</body>
+</html>
